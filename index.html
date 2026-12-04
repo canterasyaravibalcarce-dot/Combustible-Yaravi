@@ -2715,5 +2715,68 @@ listStock = function(){
 };
 TABS.stock.list = listStock;
 </script>
+  <script>
+/* ===== Aviso por Telegram cuando un tanque baja del nivel de alerta ===== */
+const TG_TOKEN = '9083745949';
+const TG_CHAT  = '8884485178:AAEOuAkAnzCIKsVMNfa4Zb7zJODTZr114Y0';
+
+function tgOk(){ return /^\d+:[\w-]+$/.test(TG_TOKEN) && /^-?\d+$/.test(TG_CHAT); }
+function tgSend(txt){
+  if(!tgOk()) return Promise.reject(new Error('Falta pegar el token o el chat id'));
+  return fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendMessage', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({chat_id: TG_CHAT, text: txt})
+  }).then(r => { if(!r.ok) throw new Error('Telegram respondió ' + r.status); });
+}
+
+let _scT = null;
+const _refreshTG = refresh;
+refresh = function(){ _refreshTG(); syncStockCalc(); };
+function syncStockCalc(){
+  if(!isAdmin() || _scT) return;
+  _scT = setTimeout(() => {
+    _scT = null;
+    tanques.forEach(t => {
+      const st = Math.round(tankStats(t).stock * 10) / 10;
+      if(t.stockCalc == null || Math.abs(t.stockCalc - st) > 0.05)
+        db.ref('tanques/' + t.id).update({stockCalc: st, stockCalcTs: Date.now()}).catch(() => {});
+    });
+  }, 3000);
+}
+function stockEst(t){
+  if(isAdmin() || isJE()) return tankStats(t).stock;
+  if(t.stockCalc == null) return t.tipo === 'movil' ? tankStats(t).stock : null;
+  const A = allDesp().filter(d => d.ts > (t.stockCalcTs || 0));
+  return t.stockCalc + sum(A.filter(d => d.destTanqueId === t.id), 'litros') - sum(A.filter(d => d.tanqueId === t.id), 'litros');
+}
+
+let _tgPend = null;
+const _bigOkTG = bigOk;
+bigOk = function(title, sub){
+  _bigOkTG(title, sub);
+  if(_tgPend && /DESPACHO/i.test(title)){ const m = _tgPend; _tgPend = null; tgSend(m).catch(() => {}); }
+};
+const _sdTG = saveDespacho;
+saveDespacho = async function(){
+  _tgPend = null;
+  try{
+    const t = tanques.find(x => x.id === $('ct').value), l = num($('cl').value);
+    if(t && l > 0 && t.alerta != null && t.alerta !== ''){
+      const antes = stockEst(t);
+      if(antes != null && antes >= t.alerta && antes - l < t.alerta)
+        _tgPend = '⚠ ' + t.nombre + ' (' + sucName(t.sucursalId) + '): quedan aprox. ' + nf(antes - l, 0) + ' L, por debajo de ' + nf(t.alerta, 0) + ' L. Es momento de pedir combustible.';
+    }
+  }catch(e){ _tgPend = null; }
+  try{ await _sdTG(); } finally { _tgPend = null; }
+};
+
+function tgTest(){
+  tgSend('✅ Prueba: el aviso de Combustible Yaravi funciona.')
+    .then(() => alert('Listo, revisá Telegram.'))
+    .catch(e => alert('No se pudo enviar: ' + e.message));
+}
+const _ftTG = TABS.tanques.form;
+TABS.tanques.form = () => _ftTG() + `<div class="card"><h2>Aviso por Telegram</h2><p class="hint">Probá que el mensaje te llegue al celular.</p><button class="btn sec small" onclick="tgTest()">Enviar mensaje de prueba</button></div>`;
+</script>
 </body>
 </html>
