@@ -2778,5 +2778,24 @@ function tgTest(){
 const _ftTG = TABS.tanques.form;
 TABS.tanques.form = () => _ftTG() + `<div class="card"><h2>Aviso por Telegram</h2><p class="hint">Probá que el mensaje te llegue al celular.</p><button class="btn sec small" onclick="tgTest()">Enviar mensaje de prueba</button></div>`;
 </script>
+  <script>
+/* Stock al cierre del día: arranca sin fecha; solo usa la que elijas */
+var sfElegida = '';
+const _listStockSF = listStock;
+listStock = function(){
+  try{ stockFecha = sfElegida || dayKey(Date.now()); }catch(e){}
+  let h = _listStockSF();
+  const i = h.indexOf('<label>Stock al cierre del día</label>');
+  if(i >= 0){
+    const a = h.indexOf('<input', i), b = h.indexOf('>', a) + 1;
+    h = h.slice(0, a)
+      + `<input type="date" value="${sfElegida}" onchange="sfElegida=this.value;$('la').innerHTML=listStock()">`
+      + (sfElegida ? ` <a class="lnk" onclick="sfElegida='';$('la').innerHTML=listStock()">Quitar fecha</a>` : '')
+      + h.slice(b);
+  }
+  return h;
+};
+TABS.stock.list = listStock;
+</script>
 </body>
 </html>
