@@ -2797,5 +2797,77 @@ listStock = function(){
 };
 TABS.stock.list = listStock;
 </script>
+  <!-- ===== PEGAR justo antes de </body>, después de los bloques anteriores ===== -->
+<script>
+/* ===== Varios surtidores por tanque fijo: cada uno con su contador, el administrador elige el activo ===== */
+function surtidoresDe(t){ return (t && Array.isArray(t.surtidores) && t.surtidores.length) ? t.surtidores : null; }
+function surtActivo(t){ const s = surtidoresDe(t); return s ? (s.includes(t.surtidorActivo) ? t.surtidorActivo : s[0]) : null; }
+
+/* El contador anterior se busca solo entre las cargas del mismo surtidor.
+   Los despachos viejos (sin dato de surtidor) cuentan como el primero de la lista. */
+lastContador = function(tid){
+  const t = tanques.find(x => x.id === tid), s = surtidoresDe(t), act = surtActivo(t);
+  const d = despachos.find(x => x.tanqueId === tid && x.contador != null && (!s || (x.surtidor || s[0]) === act));
+  return d ? d.contador : null;
+};
+
+/* Cada despacho nuevo del tanque fijo guarda con qué surtidor se hizo */
+(function(){
+  const refOrig = db.ref.bind(db);
+  db.ref = function(p){
+    const r = refOrig(p);
+    if(p === 'despachos'){
+      const pushOrig = r.push.bind(r);
+      r.push = function(v){
+        try{
+          const t = v && v.tanqueId ? tanques.find(x => x.id === v.tanqueId) : null;
+          if(t && surtidoresDe(t)) v.surtidor = surtActivo(t);
+        }catch(e){}
+        return pushOrig(v);
+      };
+    }
+    return r;
+  };
+})();
+
+/* Aviso bien visible para el operador: qué surtidor usar */
+const _updHintSurt = updHint;
+updHint = function(){
+  _updHintSurt();
+  const h = $('chint'), t = tanques.find(x => x.id === ($('ct') || {}).value);
+  if(h && t && t.tipo === 'fijo' && surtidoresDe(t))
+    h.innerHTML = '<b style="font-size:17px;color:#1a1a1a">⛽ Usá el surtidor: ' + esc(surtActivo(t)) + '</b><br>' + h.innerHTML;
+};
+
+/* Pantalla del administrador (pestaña Tanques): elegir el surtidor activo */
+function surtOpts(id){
+  const n = ($('sf_' + id) ? $('sf_' + id).value : '').split(',').map(s => s.trim()).filter(Boolean);
+  const sel = $('sa_' + id); if(!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = n.map(s => `<option ${s === prev ? 'selected' : ''}>${esc(s)}</option>`).join('');
+}
+function surtCard(){
+  const fx = tanques.filter(t => t.tipo === 'fijo').sort(cmpTank);
+  if(!fx.length) return '';
+  return `<div class="card"><h2>Surtidores de los tanques fijos</h2>
+    <p class="hint">Cada surtidor lleva su propio contador. El que elijas como <b>activo</b> es el que verán los operadores al cargar.</p>
+    ${fx.map(t => { const s = surtidoresDe(t) || ['Nuevo','Viejo'], a = surtActivo(t) || s[0];
+      return `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(t.nombre)}</b> · ${esc(sucName(t.sucursalId))}
+      <label>Surtidores (separados por coma)</label><input id="sf_${t.id}" value="${esc(s.join(', '))}" oninput="surtOpts('${t.id}')">
+      <label>Surtidor activo</label><select id="sa_${t.id}">${s.map(x => `<option ${x === a ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <div class="flex" style="margin-top:8px"><button class="btn small" onclick="saveSurt('${t.id}')">Guardar</button></div></div>`; }).join('')}</div>`;
+}
+async function saveSurt(id){
+  const n = ($('sf_' + id).value || '').split(',').map(s => s.trim()).filter(Boolean), a = $('sa_' + id).value;
+  if(!n.length) return alert('Poné al menos un surtidor');
+  if(!n.includes(a)) return alert('El surtidor activo tiene que estar en la lista');
+  const t = tanques.find(x => x.id === id), antes = surtidoresDe(t);
+  if(antes && antes[0] !== n[0] && !confirm('Cambiaste cuál es el primer surtidor de la lista. Las cargas anteriores cuentan como del primero. ¿Seguir?')) return;
+  try{ await db.ref('tanques/' + id).update({surtidores: n, surtidorActivo: a}); alert('Guardado. Surtidor activo: ' + a); }
+  catch(e){ alert('No se pudo guardar: ' + e.message); }
+}
+const _ltSurt = TABS.tanques.list;
+TABS.tanques.list = () => _ltSurt() + surtCard();
+</script>
 </body>
 </html>
