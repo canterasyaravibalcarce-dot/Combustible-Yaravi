@@ -2912,6 +2912,61 @@ listDespachos = function(){
 };
 TABS.despachos.list = listDespachos;
 </script>
+<style>
+#splash{position:fixed;inset:0;z-index:9999;background:#1a1a1a repeating-linear-gradient(135deg,#1a1a1a 0 14px,#222 14px 28px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:opacity .4s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{height:110px;width:auto;opacity:0;transform:scale(.5);animation:spIn .7s cubic-bezier(.2,.9,.3,1.2) .1s forwards,spPulse 1.6s ease-in-out .9s infinite}
+#splash .t1,#splash .t2{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-weight:700;font-size:22px;letter-spacing:.14em;opacity:0;transform:translateY(10px)}
+#splash .t1{color:#fff;margin-top:8px;animation:spUp .5s ease .6s forwards}
+#splash .t2{color:#ffb909;margin-top:-6px;animation:spUp .5s ease .8s forwards}
+#splash .bar{width:min(240px,60vw);height:5px;background:#333;border-radius:3px;overflow:hidden;margin-top:26px;opacity:0;animation:spFade .3s ease 1s forwards}
+#splash .bar i{display:block;height:100%;width:0;background:#ffb909;animation:spFill 2.2s ease-in-out 1.1s forwards}
+@keyframes spIn{to{opacity:1;transform:scale(1)}}
+@keyframes spPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes spUp{to{opacity:1;transform:translateY(0)}}
+@keyframes spFade{to{opacity:1}}
+@keyframes spFill{to{width:100%}}
+#appfoot{text-align:center;font-size:12px;color:var(--mut);padding:18px 12px calc(18px + env(safe-area-inset-bottom,0px));line-height:1.6}
+</style>
+<script>
+/* ===== Versión de la app (cambiala acá cuando publiques una nueva) ===== */
+const APP_VERSION = '2.3.1';
 
+/* ===== Pie de página con firma y versión ===== */
+(function(){
+  const f = document.createElement('div');
+  f.id = 'appfoot';
+  f.innerHTML = '© ' + new Date().getFullYear() + ' T.A.G.M · Todos los derechos reservados<br>Combustible Yaravi · v' + APP_VERSION;
+  const a = document.getElementById('app');
+  a.parentNode.insertBefore(f, a.nextSibling);
+})();
+
+/* ===== Pantalla de carga animada ===== */
+(function(){
+  const s = document.createElement('div');
+  s.id = 'splash';
+  s.innerHTML = '<img src="' + LOGO + '" alt=""><div class="t1">COMBUSTIBLE</div><div class="t2">YARAVI</div><div class="bar"><i></i></div>';
+  document.body.appendChild(s);
+  const t0 = Date.now(), MIN = 1800;
+  let done = false;
+  function cerrar(){
+    if(done) return; done = true;
+    s.classList.add('out');
+    setTimeout(() => s.remove(), 500);
+  }
+  function listo(){
+    if(done) return;
+    const falta = Math.max(0, MIN - (Date.now() - t0));
+    done = false;
+    setTimeout(cerrar, falta);
+    obs.disconnect();
+  }
+  const app = document.getElementById('app');
+  const obs = new MutationObserver(() => { if(app.children.length) listo(); });
+  obs.observe(app, {childList: true});
+  if(app.children.length) listo();
+  setTimeout(cerrar, 8000);
+})();
+</script>
 </body>
 </html>
