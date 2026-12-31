@@ -2883,7 +2883,7 @@ function hkFilas(){
     if(!ult[k] || d.ts > ult[k].ts) ult[k] = d;
   });
   return Object.keys(ult).map(k => ({nombre: vName(ult[k].vehiculoId, ult[k].vehiculo), hk: ult[k].horometro, ts: ult[k].ts}))
-    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es', {numeric: true}));
+    .sort((a, b) => b.ts - a.ts);
 }
 const hkFecha = ts => new Date(ts).toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric'});
 function hkCard(){
