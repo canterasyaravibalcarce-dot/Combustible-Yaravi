@@ -2869,5 +2869,41 @@ async function saveSurt(id){
 const _ltSurt = TABS.tanques.list;
 TABS.tanques.list = () => _ltSurt() + surtCard();
 </script>
+  <script>
+/* ===== Informe mensual: última lectura de horas/km de cada equipo (exportable a Excel) ===== */
+let infMes = dayKey(Date.now()).slice(0, 7);   // AAAA-MM, arranca en el mes actual
+
+function informeFilas(){
+  const [y, m] = infMes.split('-').map(Number);
+  const ini = new Date(y, m - 1, 1).getTime(), fin = new Date(y, m, 1).getTime();
+  const ult = {};
+  despachos.forEach(d => {
+    if(d.destTipo === 'tanque' || d.horometro == null || d.ts < ini || d.ts >= fin) return;
+    const k = d.vehiculoId || d.vehiculo;
+    if(!ult[k] || d.ts > ult[k].ts) ult[k] = d;
+  });
+  const filas = Object.keys(ult).map(k => ({nombre: vName(ult[k].vehiculoId, ult[k].vehiculo), hk: ult[k].horometro, ts: ult[k].ts}));
+  const con = new Set(Object.keys(ult));
+  vehiculos.filter(v => !con.has(v.id)).forEach(v => filas.push({nombre: v.nombre, hk: null, ts: null}));
+  return filas.sort((a, b) => (a.hk == null) - (b.hk == null) || String(a.nombre).localeCompare(String(b.nombre), 'es', {numeric: true}));
+}
+const fFecha = ts => ts ? new Date(ts).toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric'}) : '';
+function informeCard(){
+  const f = informeFilas(), con = f.filter(x => x.hk != null).length;
+  return `<div class="card"><h2>Informe mensual de horas / km</h2>
+    <div class="row"><div><label>Mes</label><input type="month" value="${infMes}" onchange="if(this.value){infMes=this.value;$('la').innerHTML=TABS.despachos.list()}"></div></div>
+    <p class="hint">Última lectura de cada equipo en el mes. Equipos con lectura: <b>${con}</b> de ${f.length}.</p>
+    <div class="flex" style="margin-bottom:10px"><button class="btn sec small" onclick="exportInforme()">Exportar a Excel (CSV)</button></div>
+    <div class="tw" style="max-height:300px;overflow:auto"><table><tr><th>Equipo</th><th class="n">Hora / Km</th><th>Fecha (última anotación)</th></tr>
+    ${f.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${x.hk == null ? '-' : nf(x.hk, x.hk % 1 ? 1 : 0)}</td><td>${x.ts ? fFecha(x.ts) : 'Sin lectura'}</td></tr>`).join('')}</table></div></div>`;
+}
+function exportInforme(){
+  const rows = [['EQUIPO', 'HORA/KM', 'FECHA (ULTIMA ANOTACION)']].concat(informeFilas().map(x => [x.nombre, x.hk == null ? '' : String(x.hk).replace('.', ','), fFecha(x.ts)]));
+  download('horas-km-' + infMes + '.csv', rows);
+}
+const _ldInf = TABS.despachos.list;
+TABS.despachos.list = () => informeCard() + _ldInf();
+</script>
+
 </body>
 </html>
